@@ -6,97 +6,120 @@
 document.addEventListener('DOMContentLoaded', () => {
     const btnXml = document.getElementById('load-xml');
     const btnJson = document.getElementById('load-json');
+    const sortSelect = document.getElementById('sort-select');
+    const sortOrderBtn = document.getElementById('sort-order');
     const dataList = document.getElementById('data-list');
     const loading = document.getElementById('loading');
     const statusText = document.getElementById('status-text');
 
+    let currentItems = []; // Храним текущие загруженные данные
+    let isAscending = true; // Порядок сортировки
+
     // Навешиваем обработчики событий
     btnXml.addEventListener('click', () => loadData('xml'));
     btnJson.addEventListener('click', () => loadData('json'));
+    sortSelect.addEventListener('change', applySort);
+    sortOrderBtn.addEventListener('click', () => {
+        isAscending = !isAscending;
+        sortOrderBtn.innerText = isAscending ? '↑' : '↓';
+        applySort();
+    });
 
     /**
      * Основная функция загрузки данных
-     * @param {string} type - тип источника ('xml' или 'json')
      */
     function loadData(type) {
-        // Визуальное переключение кнопок
         btnXml.classList.toggle('active', type === 'xml');
         btnJson.classList.toggle('active', type === 'json');
 
-        // Показываем индикатор загрузки
         dataList.innerHTML = '';
         loading.classList.remove('hidden');
         statusText.innerText = `Загрузка из ${type.toUpperCase()}...`;
 
-        // Создаем объект XMLHttpRequest (AJAX)
         const xhr = new XMLHttpRequest();
         const url = type === 'xml' ? 'pobeda.xml' : 'pobeda.json';
 
-        // Настройка запроса
         xhr.open('GET', url, true);
 
-        // Обработчик завершения запроса
         xhr.onload = function() {
             loading.classList.add('hidden');
             
             if (xhr.status === 200) {
-                let items = [];
-                
                 if (type === 'xml') {
-                    // Парсинг XML
-                    const xmlDoc = xhr.responseXML;
-                    // Если браузер не распарсил автоматически (например, неверный MIME-тип), парсим вручную
-                    if (!xmlDoc) {
-                        const parser = new DOMParser();
-                        const doc = parser.parseFromString(xhr.responseText, "text/xml");
-                        items = parseXmlNodes(doc);
-                    } else {
-                        items = parseXmlNodes(xmlDoc);
-                    }
-                    statusText.innerText = `Данные загружены из XML и сконвертированы в объекты.`;
+                    const xmlDoc = xhr.responseXML || (new DOMParser()).parseFromString(xhr.responseText, "text/xml");
+                    currentItems = parseXmlNodes(xmlDoc);
+                    statusText.innerText = `Данные загружены из XML.`;
                 } else {
-                    // Парсинг JSON
                     try {
-                        items = JSON.parse(xhr.responseText);
-                        statusText.innerText = `Данные загружены из JSON файла.`;
+                        currentItems = JSON.parse(xhr.responseText);
+                        statusText.innerText = `Данные загружены из JSON.`;
                     } catch (e) {
                         showError('Ошибка парсинга JSON');
                         return;
                     }
                 }
-
-                renderItems(items);
+                applySort(); // Применяем текущую сортировку после загрузки
             } else {
                 showError(`Ошибка сервера: ${xhr.status}`);
             }
         };
 
-        // Обработчик ошибки сети
-        xhr.onerror = function() {
-            loading.classList.add('hidden');
-            showError('Сетевая ошибка или файл не найден. (Проверьте, запущен ли локальный сервер)');
-        };
-
-        // Отправка запроса
+        xhr.onerror = () => showError('Сетевая ошибка');
         xhr.send();
     }
 
     /**
-     * Преобразование XML узлов в массив объектов (Конвертация на стороне клиента)
+     * Функция сортировки и отрисовки
      */
+    function applySort() {
+        const criteria = sortSelect.value;
+        if (currentItems.length === 0) return;
+
+        let sorted = [...currentItems];
+
+        if (criteria !== 'none') {
+            sorted.sort((a, b) => {
+                let valA, valB;
+
+                if (criteria === 'name') {
+                    valA = a.name.toLowerCase();
+                    valB = b.name.toLowerCase();
+                } else if (criteria === 'votes') {
+                    valA = parseInt(a.votes) || 0;
+                    valB = parseInt(b.votes) || 0;
+                } else if (criteria === 'date') {
+                    valA = extractYear(a.lifedates);
+                    valB = extractYear(b.lifedates);
+                }
+
+                if (valA < valB) return isAscending ? -1 : 1;
+                if (valA > valB) return isAscending ? 1 : -1;
+                return 0;
+            });
+        }
+
+        renderItems(sorted);
+    }
+
+    /**
+     * Извлечение года из строки дат (для сортировки)
+     */
+    function extractYear(str) {
+        if (!str) return 9999;
+        // Ищем первое четырехзначное число или число после "?"
+        const match = str.match(/\d{3,4}/);
+        return match ? parseInt(match[0]) : 9999;
+    }
+
     function parseXmlNodes(xmlDoc) {
         const persons = xmlDoc.getElementsByTagName('person');
         const results = [];
-
         for (let i = 0; i < persons.length; i++) {
             const p = persons[i];
-            
-            // Вспомогательная функция для получения текста из тега
-            const getTagText = (tagName) => {
-                const node = p.getElementsByTagName(tagName)[0];
+            const getTagText = (tag) => {
+                const node = p.getElementsByTagName(tag)[0];
                 return node ? node.textContent.trim() : "";
             };
-
             results.push({
                 id: getTagText('id'),
                 name: getTagText('name'),
@@ -109,37 +132,22 @@ document.addEventListener('DOMContentLoaded', () => {
         return results;
     }
 
-    /**
-     * Отрисовка карточек на странице
-     */
     function renderItems(items) {
-        if (items.length === 0) {
-            dataList.innerHTML = '<div class="empty-state">Данные не найдены.</div>';
-            return;
-        }
-
+        dataList.innerHTML = '';
         const fragment = document.createDocumentFragment();
-
         items.forEach(item => {
             const card = document.createElement('div');
             card.className = 'person-card';
-            
-            // Форматируем голоса (разделение разрядов)
             const formattedVotes = Number(item.votes).toLocaleString('ru-RU');
-
             card.innerHTML = `
                 <div class="person-id">#${item.id}</div>
                 <h3 class="person-name">${item.name}</h3>
                 <div class="person-dates">${item.lifedates || 'Даты неизвестны'}</div>
                 <div class="person-desc">${item.description}</div>
-                <div class="person-votes">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
-                    Голосов: <strong>${formattedVotes}</strong>
-                </div>
+                <div class="person-votes">Голосов: <strong>${formattedVotes}</strong></div>
             `;
             fragment.appendChild(card);
         });
-
         dataList.appendChild(fragment);
     }
 

@@ -18,12 +18,19 @@
 
     <header>
         <div class="container">
-            <h1 id="main-title">Великие Полководцы</h1>
-            <p class="subtitle">Интерактивный список героев через AJAX</p>
-            
             <div class="controls">
                 <button id="load-xml" class="btn active" title="Загрузить из XML">XML Источник</button>
                 <button id="load-json" class="btn" title="Загрузить из JSON">JSON Источник</button>
+                
+                <div class="sort-controls">
+                    <select id="sort-select" class="btn select-btn">
+                        <option value="none">Без сортировки</option>
+                        <option value="name">По имени</option>
+                        <option value="votes">По голосам</option>
+                        <option value="date">По дате</option>
+                    </select>
+                    <button id="sort-order" class="btn sort-btn" title="Сменить порядок">↑</button>
+                </div>
             </div>
             
             <div id="status-bar" class="status-bar">
@@ -47,36 +54,6 @@
             </div>
         </div>
     </main>
-
-    <section id="explanation" class="explanation">
-        <div class="container">
-            <h2>Как это работает?</h2>
-            <div class="explanation-grid">
-                <div class="exp-card">
-                    <h3>AJAX Запросы</h3>
-                    <p>Используется чистый JavaScript <code>XMLHttpRequest</code> для асинхронного получения файлов <code>pobeda.xml</code> и <code>pobeda.json</code> без перезагрузки страницы.</p>
-                </div>
-                <div class="exp-card">
-                    <h3>Парсинг XML</h3>
-                    <p>При получении XML-файла используется встроенный <code>DOMParser</code> для разбора структуры и извлечения текстовых данных из узлов.</p>
-                </div>
-                <div class="exp-card">
-                    <h3>Парсинг JSON</h3>
-                    <p>JSON-данные обрабатываются через <code>JSON.parse()</code>, что превращает строку в удобный массив объектов JavaScript.</p>
-                </div>
-                <div class="exp-card">
-                    <h3>Конвертация</h3>
-                    <p>Приложение демонстрирует, как данные из XML могут быть программно преобразованы в JSON-подобный объект для вывода на экран.</p>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <footer>
-        <div class="container">
-            <p>&copy; 2026 AJAX Application "Pobeda". Без сторонних фреймворков.</p>
-        </div>
-    </footer>
 
     <script src="app.js"></script>
 </body>
